@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planning Canvas Pro</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        :root {
+            --primary: #6366f1;
+            --secondary: #8b5cf6;
+            --accent: #ec4899;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --dark: #1e1b4b;
+            --glass: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.18);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%);
+            overflow: hidden;
+            height: 100vh;
+            color: white;
+        }
+
+        /* Main Canvas */
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+            cursor: grab;
+        }
+
+        .canvas-container.grabbing {
+            cursor: grabbing;
+        }
+
+        .canvas {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transform-origin: 0 0;
+            transition: none;
+            background-image: 
+                radial-gradient(circle, rgba(255,255,255,0.1) 1px, transparent 1px);
+            background-size: 30px 30px;
+            background-position: 0 0;
+        }
+
+        /* Cards Base */
+        .card {
+            position: absolute;
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 20px;
+            cursor: move;
+            transition: box-shadow 0.2s;
+            min-width: 250px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            will-change: transform;
+        }
+
+        .card:hover {
+            box-shadow: 0 8px 24px rgba(99, 102, 241, 0.3);
+        }
+
+        .card.dragging {
+            opacity: 0.9;
+            box-shadow: 0 12px 32px rgba(99, 102, 241, 0.4);
+            cursor: grabbing;
+            z-index: 1000;
+        }
+
+        .card.selected {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
+        }
+
+        .card.resizing {
+            cursor: nwse-resize;
+        }
+
+        /* Task Card Specific */
+        .task-card {
+            min-width: 320px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+            margin-bottom: 8px;
+            cursor: text;
+            outline: none;
+            background: transparent;
+            border: none;
+            width: 100%;
+        }
+
+        .card-title:focus {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px;
+            border-radius: 4px;
+        }
+
+        .card-content {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 12px;
+            cursor: text;
+            outline: none;
+            min-height: 40px;
+            line-height: 1.5;
+        }
+
+        .card-content:focus {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px;
+            border-radius: 4px;
+        }
+
+        /* Priority Selector */
+        .priority-selector {
+            display: flex;
+            gap: 4px;
+            margin-left: 10px;
+        }
+
+        .priority-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            opacity: 0.3;
+            transition: opacity 0.2s, transform 0.2s;
+        }
+
+        .priority-dot:hover {
+            transform: scale(1.3);
+        }
+
+        .priority-dot.active {
+            opacity: 1;
+            box-shadow: 0 0 6px currentColor;
+        }
+
+        .priority-high { background: var(--danger); }
+        .priority-medium { background: var(--warning); }
+        .priority-low { background: var(--success); }
+
+        /* Task Meta */
+        .task-meta {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            padding: 4px 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+
+        .meta-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .meta-item input {
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 12px;
+            width: auto;
+            outline: none;
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            margin-bottom: 12px;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 4px;
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        /* Tags */
+        .card-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+
+        .tag {
+            padding: 4px 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.9);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .tag:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .tag-remove {
+            font-size: 10px;
+            opacity: 0.5;
+            cursor: pointer;
+        }
+
+        .tag-remove:hover {
+            opacity: 1;
+        }
+
+        .add-tag {
+            background: transparent;
+            border: 1px dashed rgba(255, 255, 255, 0.3);
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .add-tag:hover {
+            border-color: var(--primary);
+            color: white;
+        }
+
+        /* Card Actions */
+        .card-actions {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            gap: 5px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .card:hover .card-actions {
+            opacity: 1;
+        }
+
+        .card-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .card-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        .card-btn.delete:hover {
+            background: rgba(239, 68, 68, 0.3);
+        }
+
+        /* Note Card */
+        .note-card {
+            background: linear-gradient(135deg, rgba(236, 72, 153, 0.1), rgba(139, 92, 246, 0.1));
+            min-width: 300px;
+        }
+
+        .note-card .card-content {
+            min-height: 100px;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        /* Shape Card */
+        .shape-card {
+            padding: 0;
+            min-width: 100px;
+            min-height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .shape-element {
+            width: 100%;
+            height: 100%;
+            min-height: 100px;
+            border-radius: inherit;
+            transition: all 0.2s;
+        }
+
+        .shape-circle {
+            border-radius: 50%;
+        }
+
+        .shape-square {
+            border-radius: 0;
+        }
+
+        .shape-rounded {
+            border-radius: 16px;
+        }
+
+        /* Link Card */
+        .link-card {
+            min-width: 280px;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(168, 85, 247, 0.1));
+        }
+
+        .link-url {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .link-url:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateX(2px);
+        }
+
+        .link-icon {
+            font-size: 20px;
+        }
+
+        .link-text {
+            flex: 1;
+            color: var(--primary);
+            text-decoration: none;
+            font-size: 14px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Resize Handles */
+        .resize-handle {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: var(--primary);
+            border: 2px solid white;
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 0.2s;
+            cursor: nwse-resize;
+            z-index: 10;
+        }
+
+        .card:hover .resize-handle,
+        .card.resizing .resize-handle {
+            opacity: 0.7;
+        }
+
+        .resize-handle:hover {
+            opacity: 1;
+            transform: scale(1.2);
+        }
+
+        .resize-handle.bottom-right {
+            bottom: -6px;
+            right: -6px;
+            cursor: nwse-resize;
+        }
+
+        .resize-handle.bottom-left {
+            bottom: -6px;
+            left: -6px;
+            cursor: nesw-resize;
+        }
+
+        .resize-handle.top-right {
+            top: -6px;
+            right: -6px;
+            cursor: nesw-resize;
+        }
+
+        .resize-handle.top-left {
+            top: -6px;
+            left: -6px;
+            cursor: nwse-resize;
+        }
+
+        /* Toolbar */
+        .toolbar {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 10px;
+            display: flex;
+            gap: 5px;
+            z-index: 100;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .tool-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 12px;
+            background: transparent;
+            border: none;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tool-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .tool-btn.active {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+        }
+
+        .separator {
+            width: 1px;
+            height: 30px;
+            background: var(--glass-border);
+            margin: 0 5px;
+            align-self: center;
+        }
+
+        /* Control Panel */
+        .controls {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .control-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: all 0.2s;
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: scale(1.1);
+        }
+
+        /* Info Panel */
+        .info-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 15px 20px;
+            z-index: 100;
+            font-size: 12px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .info-label {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        /* Shape Settings Panel */
+        .shape-settings {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 15px;
+            display: none;
+            gap: 15px;
+            z-index: 101;
+            align-items: center;
+        }
+
+        .shape-settings.show {
+            display: flex;
+        }
+
+        .setting-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .setting-label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .color-input {
+            width: 40px;
+            height: 30px;
+            border: 1px solid var(--glass-border);
+            border-radius: 6px;
+            cursor: pointer;
+            background: transparent;
+        }
+
+        .shape-type-btn {
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 12px;
+        }
+
+        .shape-type-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .shape-type-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        /* Connection Lines */
+        .connection {
+            position: absolute;
+            pointer-events: none;
+            opacity: 0.5;
+        }
+
+        .connection-line {
+            stroke: var(--primary);
+            stroke-width: 2;
+            fill: none;
+            stroke-dasharray: 5, 5;
+            animation: dash 20s linear infinite;
+        }
+
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -100;
+            }
+        }
+
+        /* Stats */
+        .stats {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 15px 20px;
+            font-size: 12px;
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: 600;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stat-label {
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            font-size: 10px;
+        }
+
+        /* Date Picker Modal */
+        .date-picker-modal {
+            position: fixed;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 15px;
+            z-index: 1001;
+            display: none;
+        }
+
+        .date-picker-modal.show {
+            display: block;
+        }
+
+        .date-input {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: white;
+            font-size: 14px;
+        }
+
+        /* Assignee */
+        .assignees {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .assignee {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .assignee:hover {
+            transform: scale(1.1);
+        }
+
+        .add-assignee {
+            background: transparent;
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 14px;
+        }
+
+        .add-assignee:hover {
+            border-color: var(--primary);
+            color: white;
+        }
+
+        /* Help tooltip */
+        .help {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--dark);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.8);
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .help.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="canvas-container" id="canvasContainer">
+        <svg class="connection" id="connectionSvg" style="position: absolute; width: 100%; height: 100%; pointer-events: none;"></svg>
+        <div class="canvas" id="canvas">
+            <!-- Sample Task Card -->
+            <div class="card task-card" style="transform: translate(300px, 200px);" data-id="1">
+                <div class="card-header">
+                    <div class="card-title" contenteditable="true">Project Kickoff</div>
+                    <div class="priority-selector">
+                        <div class="priority-dot priority-low" onclick="setPriority(this, 'low')"></div>
+                        <div class="priority-dot priority-medium" onclick="setPriority(this, 'medium')"></div>
+                        <div class="priority-dot priority-high active" onclick="setPriority(this, 'high')"></div>
+                    </div>
+                </div>
+                <div class="card-content" contenteditable="true">Define project scope, timeline, and deliverables for Q1 2025</div>
+                
+                <div class="task-meta">
+                    <div class="meta-item" onclick="openDatePicker(this)">
+                        📅 <input type="text" value="Dec 15" readonly />
+                    </div>
+                    <div class="meta-item">
+                        ⏱️ <input type="text" value="8h" onchange="updateEstimate(this)" />
+                    </div>
+                    <div class="meta-item">
+                        💰 <input type="text" value="$5000" onchange="updateBudget(this)" />
+                    </div>
+                </div>
+
+                <div class="progress-container">
+                    <div class="progress-label">
+                        <span>Progress</span>
+                        <span class="progress-percent">65%</span>
+                    </div>
+                    <div class="progress-bar" onclick="updateProgress(event, this)">
+                        <div class="progress-fill" style="width: 65%;"></div>
+                    </div>
+                </div>
+
+                <div class="card-tags">
+                    <span class="tag">Planning <span class="tag-remove" onclick="removeTag(this)">✕</span></span>
+                    <span class="tag">Q1 2025 <span class="tag-remove" onclick="removeTag(this)">✕</span></span>
+                    <span class="tag add-tag" onclick="addNewTag(this)">+ Add</span>
+                </div>
+
+                <div class="assignees">
+                    <div class="assignee">JD</div>
+                    <div class="assignee">AS</div>
+                    <div class="assignee add-assignee" onclick="addAssignee(this)">+</div>
+                </div>
+
+                <div class="card-actions">
+                    <button class="card-btn" onclick="duplicateCard(this)">📋</button>
+                    <button class="card-btn delete" onclick="deleteCard(this)">✕</button>
+                </div>
+
+                <div class="resize-handle bottom-right"></div>
+                <div class="resize-handle bottom-left"></div>
+                <div class="resize-handle top-right"></div>
+                <div class="resize-handle top-left"></div>
+            </div>
+
+            <!-- Sample Note -->
+            <div class="card note-card" style="transform: translate(700px, 150px);" data-id="2">
+                <div class="card-content" contenteditable="true">💡 Key Ideas:
+• Mobile-first approach
+• Real-time collaboration
+• AI-powered insights
+• Seamless integrations</div>
+                <div class="card-actions">
+                    <button class="card-btn" onclick="changeCardColor(this)">🎨</button>
+                    <button class="card-btn delete" onclick="deleteCard(this)">✕</button>
+                </div>
+                <div class="resize-handle bottom-right"></div>
+            </div>
+
+            <!-- Sample Link -->
+            <div class="card link-card" style="transform: translate(400px, 450px);" data-id="3">
+                <div class="card-title" contenteditable="true">Important Resources</div>
+                <div class="link-url" onclick="window.open('https://github.com', '_blank')">
+                    <span class="link-icon">🔗</span>
+                    <span class="link-text">github.com/project</span>
+                </div>
+                <div class="link-url" onclick="window.open('https://figma.com', '_blank')">
+                    <span class="link-icon">🎨</span>
+                    <span class="link-text">figma.com/design</span>
+                </div>
+                <div class="card-actions">
+                    <button class="card-btn" onclick="addLink(this)">🔗</button>
+                    <button class="card-btn delete" onclick="deleteCard(this)">✕</button>
+                </div>
+                <div class="resize-handle bottom-right"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Panel -->
+    <div class="info-panel">
+        <div class="info-item">
+            <span class="info-label">Zoom:</span>
+            <span id="zoomLevel">100%</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Items:</span>
+            <span id="itemCount">3</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Mode:</span>
+            <span id="currentMode">Select</span>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+        <button class="control-btn" onclick="zoomIn()" title="Zoom In">+</button>
+        <button class="control-btn" onclick="zoomOut()" title="Zoom Out">−</button>
+        <button class="control-btn" onclick="resetView()" title="Reset View">⟲</button>
+        <button class="control-btn" onclick="toggleGrid()" title="Toggle Grid">⊞</button>
+        <button class="control-btn" onclick="autoLayout()" title="Auto Layout">⚡</button>
+        <button class="control-btn" onclick="clearCanvas()" title="Clear All">🗑️</button>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <button class="tool-btn" id="panTool" onclick="setTool('pan')" title="Pan (Space)">✋</button>
+        <button class="tool-btn active" id="selectTool" onclick="setTool('select')" title="Select (V)">👆</button>
+        <div class="separator"></div>
+        <button class="tool-btn" onclick="addCard('task')" title="Add Task (T)">📋</button>
+        <button class="tool-btn" onclick="addCard('note')" title="Add Note (N)">📝</button>
+        <button class="tool-btn" onclick="addCard('link')" title="Add Link (L)">🔗</button>
+        <button class="tool-btn" onclick="addCard('shape')" title="Add Shape (S)">⬜</button>
+        <button class="tool-btn" id="connectTool" onclick="setTool('connect')" title="Connect (C)">🔄</button>
+        <div class="separator"></div>
+        <button class="tool-btn" onclick="toggleTimer()" title="Timer">⏱️</button>
+        <button class="tool-btn" onclick="exportCanvas()" title="Export (E)">💾</button>
+        <button class="tool-btn" onclick="showHelp()" title="Help (H)">❓</button>
+    </div>
+
+    <!-- Shape Settings -->
+    <div class="shape-settings" id="shapeSettings">
+        <div class="setting-group">
+            <span class="setting-label">Shape:</span>
+            <button class="shape-type-btn active" onclick="setShapeType('rounded')">Rounded</button>
+            <button class="shape-type-btn" onclick="setShapeType('circle')">Circle</button>
+            <button class="shape-type-btn" onclick="setShapeType('square')">Square</button>
+        </div>
+        <div class="setting-group">
+            <span class="setting-label">Fill:</span>
+            <input type="color" class="color-input" id="shapeFill" value="#6366f1" onchange="updateShapeStyle()">
+        </div>
+        <div class="setting-group">
+            <span class="setting-label">Border:</span>
+            <input type="color" class="color-input" id="shapeBorder" value="#ffffff" onchange="updateShapeStyle()">
+        </div>
+        <button class="shape-type-btn" onclick="closeShapeSettings()">Done</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+        <div class="stat">
+            <span class="stat-value" id="taskCount">1</span>
+            <span class="stat-label">Tasks</span>
+        </div>
+        <div class="stat">
+            <span class="stat-value" id="completedCount">0</span>
+            <span class="stat-label">Done</span>
+        </div>
+        <div class="stat">
+            <span class="stat-value" id="noteCount">1</span>
+            <span class="stat-label">Notes</span>
+        </div>
+        <div class="stat">
+            <span class="stat-value" id="overdueCount">0</span>
+            <span class="stat-label">Overdue</span>
+        </div>
+    </div>
+
+    <!-- Date Picker Modal -->
+    <div class="date-picker-modal" id="datePickerModal">
+        <input type="date" class="date-input" id="dateInput">
+    </div>
+
+    <!-- Help Tooltip -->
+    <div class="help" id="helpTooltip">
+        <strong>Tips:</strong> Click tasks to edit | Space+Drag: Pan | Resize from corners | Set priorities & progress
+    </div>
+
+    <script>
+        // State
+        let currentTool = 'select';
+        let isDragging = false;
+        let isResizing = false;
+        let isPanning = false;
+        let hasMoved = false;
+        let draggedElement = null;
+        let resizedElement = null;
+        let panStart = { x: 0, y: 0 };
+        let canvasOffset = { x: 0, y: 0 };
+        let scale = 1;
+        let cardIdCounter = 4;
+        let connections = [];
+        let connectStart = null;
+        let selectedCards = [];
+        let currentShapeType = 'rounded';
+        let activeTimer = null;
+        let activeMetaItem = null;
+
+        const canvas = document.getElementById('canvas');
+        const container = document.getElementById('canvasContainer');
+        const connectionSvg = document.getElementById('connectionSvg');
+
+        // Initialize
+        setTool('select');
+        updateStats();
+        setupEventListeners();
+        setupResizeHandles();
+
+        function setupEventListeners() {
+            container.addEventListener('mousedown', handleMouseDown);
+            container.addEventListener('mousemove', handleMouseMove);
+            container.addEventListener('mouseup', handleMouseUp);
+            container.addEventListener('wheel', handleWheel);
+            container.addEventListener('dblclick', handleDoubleClick);
+            document.addEventListener('keydown', handleKeyDown);
+            document.addEventListener('keyup', handleKeyUp);
+            container.addEventListener('contextmenu', e => e.preventDefault());
+        }
+
+        function setupResizeHandles() {
+            document.addEventListener('mousedown', (e) => {
+                if (e.target.classList.contains('resize-handle')) {
+                    e.stopPropagation();
+                    startResize(e);
+                }
+            });
+        }
+
+        // Tool Management
+        function setTool(tool) {
+            currentTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+            const toolBtn = document.getElementById(tool + 'Tool');
+            if (toolBtn) toolBtn.classList.add('active');
+            document.getElementById('currentMode').textContent = tool.charAt(0).toUpperCase() + tool.slice(1);
+            
+            if (tool === 'pan') {
+                container.style.cursor = 'grab';
+            } else if (tool === 'select') {
+                container.style.cursor = 'default';
+            } else if (tool === 'connect') {
+                container.style.cursor = 'crosshair';
+            }
+            
+            connectStart = null;
+        }
+
+        // Mouse Handlers
+        function handleMouseDown(e) {
+            if (e.target.closest('.card-actions') || 
+                e.target.closest('[contenteditable]') || 
+                e.target.closest('.meta-item') ||
+                e.target.closest('.priority-selector') ||
+                e.target.closest('.progress-bar') ||
+                e.target.closest('.tag') ||
+                e.target.closest('.assignee') ||
+                e.target.closest('.resize-handle')) return;
+
+            const card = e.target.closest('.card');
+            
+            if (currentTool === 'pan' || e.button === 1 || e.spaceKey) {
+                isPanning = true;
+                panStart = { x: e.clientX - canvasOffset.x, y: e.clientY - canvasOffset.y };
+                container.style.cursor = 'grabbing';
+            } else if ((currentTool === 'select' || currentTool === 'pan') && card && !e.spaceKey) {
+                startDragging(card, e);
+            } else if (currentTool === 'connect' && card) {
+                connectStart = card;
+                card.classList.add('selected');
+            } else if (!card && currentTool === 'pan') {
+                isPanning = true;
+                panStart = { x: e.clientX - canvasOffset.x, y: e.clientY - canvasOffset.y };
+                container.style.cursor = 'grabbing';
+            }
+        }
+
+        function handleMouseMove(e) {
+            if (isPanning) {
+                canvasOffset.x = e.clientX - panStart.x;
+                canvasOffset.y = e.clientY - panStart.y;
+                updateCanvasTransform();
+            } else if (isDragging && draggedElement) {
+                hasMoved = true;
+                const deltaX = (e.clientX - draggedElement.mouseStartX) / scale;
+                const deltaY = (e.clientY - draggedElement.mouseStartY) / scale;
+                
+                const newX = draggedElement.startX + deltaX;
+                const newY = draggedElement.startY + deltaY;
+                
+                draggedElement.style.transform = `translate(${newX}px, ${newY}px)`;
+                updateConnections();
+            } else if (isResizing && resizedElement) {
+                handleResize(e);
+            }
+        }
+
+        function handleMouseUp(e) {
+            if (isPanning) {
+                isPanning = false;
+                container.style.cursor = currentTool === 'pan' ? 'grab' : 'default';
+            } else if (isDragging) {
+                stopDragging();
+                hasMoved = false;
+            } else if (isResizing) {
+                stopResize();
+            } else if (currentTool === 'connect' && connectStart) {
+                const card = e.target.closest('.card');
+                if (card && card !== connectStart) {
+                    createConnection(connectStart, card);
+                }
+                document.querySelectorAll('.card.selected').forEach(c => c.classList.remove('selected'));
+                connectStart = null;
+            }
+        }
+
+        function handleWheel(e) {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 0.9 : 1.1;
+            const newScale = Math.min(Math.max(scale * delta, 0.1), 5);
+            
+            const rect = container.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const scaleChange = newScale - scale;
+            canvasOffset.x -= x * scaleChange;
+            canvasOffset.y -= y * scaleChange;
+            
+            scale = newScale;
+            updateCanvasTransform();
+            document.getElementById('zoomLevel').textContent = Math.round(scale * 100) + '%';
+        }
+
+        function handleDoubleClick(e) {
+            if (e.target.closest('.card')) return;
+            
+            const rect = container.getBoundingClientRect();
+            const x = (e.clientX - rect.left - canvasOffset.x) / scale;
+            const y = (e.clientY - rect.top - canvasOffset.y) / scale;
+            
+            addCardAtPosition('task', x, y);
+        }
+
+        // Keyboard
+        function handleKeyDown(e) {
+            if (e.target.matches('[contenteditable]') || e.target.matches('input')) return;
+
+            e.spaceKey = e.code === 'Space';
+            
+            switch(e.key.toLowerCase()) {
+                case ' ':
+                    e.preventDefault();
+                    container.style.cursor = 'grab';
+                    break;
+                case 'v': setTool('select'); break;
+                case 't': addCard('task'); break;
+                case 'n': addCard('note'); break;
+                case 'l': addCard('link'); break;
+                case 's': addCard('shape'); break;
+                case 'c': setTool('connect'); break;
+                case 'delete':
+                case 'backspace':
+                    selectedCards.forEach(card => deleteCard(card));
+                    selectedCards = [];
+                    break;
+            }
+        }
+
+        function handleKeyUp(e) {
+            if (e.code === 'Space') {
+                e.spaceKey = false;
+                if (!isPanning) {
+                    container.style.cursor = currentTool === 'pan' ? 'grab' : 'default';
+                }
+            }
+        }
+
+        // Dragging
+        function startDragging(element, e) {
+            isDragging = true;
+            hasMoved = false;
+            draggedElement = element;
+            element.classList.add('dragging');
+            
+            const transform = element.style.transform.match(/translate\(([^,]+),\s*([^)]+)\)/);
+            const currentX = transform ? parseFloat(transform[1]) : 0;
+            const currentY = transform ? parseFloat(transform[2]) : 0;
+            
+            draggedElement.startX = currentX;
+            draggedElement.startY = currentY;
+            draggedElement.mouseStartX = e.clientX;
+            draggedElement.mouseStartY = e.clientY;
+        }
+
+        function stopDragging() {
+            if (draggedElement) {
+                draggedElement.classList.remove('dragging');
+                draggedElement = null;
+            }
+            isDragging = false;
+        }
+
+        // Resizing
+        function startResize(e) {
+            isResizing = true;
+            resizedElement = e.target.closest('.card');
+            resizedElement.classList.add('resizing');
+            
+            resizedElement.startWidth = resizedElement.offsetWidth;
+            resizedElement.startHeight = resizedElement.offsetHeight;
+            resizedElement.startX = e.clientX;
+            resizedElement.startY = e.clientY;
+            resizedElement.handle = e.target.className.includes('bottom-right') ? 'br' :
+                                    e.target.className.includes('bottom-left') ? 'bl' :
+                                    e.target.className.includes('top-right') ? 'tr' : 'tl';
+        }
+
+        function handleResize(e) {
+            if (!resizedElement) return;
+            
+            const deltaX = (e.clientX - resizedElement.startX) / scale;
+            const deltaY = (e.clientY - resizedElement.startY) / scale;
+            
+            let newWidth = resizedElement.startWidth;
+            let newHeight = resizedElement.startHeight;
+            
+            if (resizedElement.handle.includes('r')) {
+                newWidth = Math.max(100, resizedElement.startWidth + deltaX);
+            }
+            if (resizedElement.handle.includes('l')) {
+                newWidth = Math.max(100, resizedElement.startWidth - deltaX);
+            }
+            if (resizedElement.handle.includes('b')) {
+                newHeight = Math.max(100, resizedElement.startHeight + deltaY);
+            }
+            if (resizedElement.handle.includes('t')) {
+                newHeight = Math.max(100, resizedElement.startHeight - deltaY);
+            }
+            
+            resizedElement.style.width = newWidth + 'px';
+            resizedElement.style.height = newHeight + 'px';
+            
+            if (resizedElement.handle.includes('l')) {
+                const transform = resizedElement.style.transform.match(/translate\(([^,]+),\s*([^)]+)\)/);
+                const currentX = transform ? parseFloat(transform[1]) : 0;
+                resizedElement.style.transform = `translate(${currentX + deltaX}px, ${transform[2]})`;
+            }
+            if (resizedElement.handle.includes('t')) {
+                const transform = resizedElement.style.transform.match(/translate\(([^,]+),\s*([^)]+)\)/);
+                const currentY = transform ? parseFloat(transform[2]) : 0;
+                resizedElement.style.transform = `translate(${transform[1]}, ${currentY + deltaY}px)`;
+            }
+            
+            updateConnections();
+        }
+
+        function stopResize() {
+            if (resizedElement) {
+                resizedElement.classList.remove('resizing');
+                resizedElement = null;
+            }
+            isResizing = false;
+        }
+
+        // Canvas Transform
+        function updateCanvasTransform() {
+            canvas.style.transform = `translate(${canvasOffset.x}px, ${canvasOffset.y}px) scale(${scale})`;
+            connectionSvg.style.transform = `translate(${canvasOffset.x}px, ${canvasOffset.y}px) scale(${scale})`;
+        }
+
+        // Card Management
+        function addCard(type) {
+            const x = (container.offsetWidth / 2 - canvasOffset.x) / scale - 150;
+            const y = (container.offsetHeight / 2 - canvasOffset.y) / scale - 100;
+            addCardAtPosition(type, x, y);
+        }
+
+        function addCardAtPosition(type, x, y) {
+            const card = document.createElement('div');
+            card.className = type === 'note' ? 'card note-card' : 
+                           type === 'shape' ? 'card shape-card' :
+                           type === 'link' ? 'card link-card' : 'card task-card';
+            card.style.transform = `translate(${x}px, ${y}px)`;
+            card.dataset.id = cardIdCounter++;
+            
+            if (type === 'task') {
+                card.innerHTML = `
+                    <div class="card-header">
+                        <div class="card-title" contenteditable="true">New Task</div>
+                        <div class="priority-selector">
+                            <div class="priority-dot priority-low" onclick="setPriority(this, 'low')"></div>
+                            <div class="priority-dot priority-medium active" onclick="setPriority(this, 'medium')"></div>
+                            <div class="priority-dot priority-high" onclick="setPriority(this, 'high')"></div>
+                        </div>
+                    </div>
+                    <div class="card-content" contenteditable="true">Click to edit description</div>
+                    
+                    <div class="task-meta">
+                        <div class="meta-item" onclick="openDatePicker(this)">
+                            📅 <input type="text" value="Today" readonly />
+                        </div>
+                        <div class="meta-item">
+                            ⏱️ <input type="text" value="1h" onchange="updateEstimate(this)" />
+                        </div>
+                        <div class="meta-item">
+                            💰 <input type="text" value="$0" onchange="updateBudget(this)" />
+                        </div>
+                    </div>
+
+                    <div class="progress-container">
+                        <div class="progress-label">
+                            <span>Progress</span>
+                            <span class="progress-percent">0%</span>
+                        </div>
+                        <div class="progress-bar" onclick="updateProgress(event, this)">
+                            <div class="progress-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="card-tags">
+                        <span class="tag">New <span class="tag-remove" onclick="removeTag(this)">✕</span></span>
+                        <span class="tag add-tag" onclick="addNewTag(this)">+ Add</span>
+                    </div>
+
+                    <div class="assignees">
+                        <div class="assignee">You</div>
+                        <div class="assignee add-assignee" onclick="addAssignee(this)">+</div>
+                    </div>
+
+                    <div class="card-actions">
+                        <button class="card-btn" onclick="duplicateCard(this)">📋</button>
+                        <button class="card-btn delete" onclick="deleteCard(this)">✕</button>
+                    </div>
+
+                    <div class="resize-handle bottom-right"></div>
+                    <div class="resize-handle bottom-left"></div>
+                    <div class="resize-handle top-right"></div>
+                    <div class="resize-handle top-left"></div>
+                `;
+            } else if (type === 'note') {
+                card.innerHTML = `
+                    <div class="card-content" contenteditable="true">📝 New Note
+Click to edit...</div>
+                    <div class="card-actions">
+                        <button class="card-btn" onclick="changeCardColor(this)">🎨</button>
+                        <button class="card-btn delete" onclick="deleteCard(this)">✕</button>
+                    </div>
+                    <div class="resize-handle bottom-right"></div>
+                `;
+            } else if (type === 'shape') {
+                showShapeSettings();
+                card.innerHTML = `
+                    <div class="shape-element shape-rounded" style="background: #6366f1; border: 2px solid white;"></div>
+                    <div class="card-actions">
+                        <button class="card-btn" onclick="editShape(this)">🎨</button>
+                        <button class="card-btn delete" onclick="deleteCard(this)">✕</button>
+                    </div>
+                    <div class="resize-handle bottom-right"></div>
+                `;
+            } else if (type === 'link') {
+                card.innerHTML = `
+                    <div class="card-title" contenteditable="true">New Link</div>
+                    <div class="link-url" onclick="editLink(this)">
+                        <span class="link-icon">🔗</span>
+                        <span class="link-text">Click to add URL</span>
+                    </div>
+                    <div class="card-actions">
+                        <button class="card-btn" onclick="addLink(this)">🔗</button>
+                        <button class="card-btn delete" onclick="deleteCard(this)">✕</button>
+                    </div>
+                    <div class="resize-handle bottom-right"></div>
+                `;
+            }
+            
+            canvas.appendChild(card);
+            updateStats();
+            
+            const editable = card.querySelector('[contenteditable]');
+            if (editable) {
+                setTimeout(() => {
+                    editable.focus();
+                    selectAllText(editable);
+                }, 100);
+            }
+        }
+
+        function deleteCard(element) {
+            const card = element.closest ? element.closest('.card') : element;
+            connections = connections.filter(conn => {
+                if (conn.from === card || conn.to === card) {
+                    conn.line?.remove();
+                    return false;
+                }
+                return true;
+            });
+            card.remove();
+            updateStats();
+        }
+
+        function duplicateCard(btn) {
+            const card = btn.closest('.card');
+            const newCard = card.cloneNode(true);
+            const transform = card.style.transform.match(/translate\(([^,]+),\s*([^)]+)\)/);
+            const x = transform ? parseFloat(transform[1]) + 30 : 30;
+            const y = transform ? parseFloat(transform[2]) + 30 : 30;
+            newCard.style.transform = `translate(${x}px, ${y}px)`;
+            newCard.dataset.id = cardIdCounter++;
+            canvas.appendChild(newCard);
+            updateStats();
+        }
+
+        // Task Functions
+        function setPriority(dot, priority) {
+            const selector = dot.parentElement;
+            selector.querySelectorAll('.priority-dot').forEach(d => d.classList.remove('active'));
+            dot.classList.add('active');
+        }
+
+        function updateProgress(event, bar) {
+            const rect = bar.getBoundingClientRect();
+            const percent = Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100));
+            const fill = bar.querySelector('.progress-fill');
+            const label = bar.parentElement.querySelector('.progress-percent');
+            fill.style.width = percent + '%';
+            label.textContent = Math.round(percent) + '%';
+            updateStats();
+        }
+
+        function openDatePicker(item) {
+            const modal = document.getElementById('datePickerModal');
+            const rect = item.getBoundingClientRect();
+            modal.style.left = rect.left + 'px';
+            modal.style.top = rect.bottom + 5 + 'px';
+            modal.classList.add('show');
+            activeMetaItem = item;
+            
+            const input = document.getElementById('dateInput');
+            input.onchange = () => {
+                const date = new Date(input.value);
+                const formatted = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                activeMetaItem.querySelector('input').value = formatted;
+                modal.classList.remove('show');
+            };
+            
+            setTimeout(() => {
+                document.addEventListener('click', function hideDatePicker(e) {
+                    if (!modal.contains(e.target) && !item.contains(e.target)) {
+                        modal.classList.remove('show');
+                        document.removeEventListener('click', hideDatePicker);
+                    }
+                });
+            }, 100);
+        }
+
+        function addNewTag(tagBtn) {
+            const newTag = prompt('Enter tag name:');
+            if (newTag) {
+                const tag = document.createElement('span');
+                tag.className = 'tag';
+                tag.innerHTML = `${newTag} <span class="tag-remove" onclick="removeTag(this)">✕</span>`;
+                tagBtn.parentElement.insertBefore(tag, tagBtn);
+            }
+        }
+
+        function removeTag(btn) {
+            btn.parentElement.remove();
+        }
+
+        function addAssignee(btn) {
+            const initials = prompt('Enter initials (e.g., JD):');
+            if (initials && initials.length <= 3) {
+                const assignee = document.createElement('div');
+                assignee.className = 'assignee';
+                assignee.textContent = initials.toUpperCase();
+                btn.parentElement.insertBefore(assignee, btn);
+            }
+        }
+
+        function addLink(btn) {
+            const card = btn.closest('.card');
+            const url = prompt('Enter URL:');
+            if (url) {
+                const linkDiv = document.createElement('div');
+                linkDiv.className = 'link-url';
+                linkDiv.onclick = () => window.open(url, '_blank');
+                linkDiv.innerHTML = `
+                    <span class="link-icon">🔗</span>
+                    <span class="link-text">${url}</span>
+                `;
+                card.insertBefore(linkDiv, card.querySelector('.card-actions'));
+            }
+        }
+
+        function editLink(linkDiv) {
+            const url = prompt('Enter URL:');
+            if (url) {
+                linkDiv.onclick = () => window.open(url, '_blank');
+                linkDiv.querySelector('.link-text').textContent = url;
+            }
+        }
+
+        // Shape Functions
+        function showShapeSettings() {
+            document.getElementById('shapeSettings').classList.add('show');
+        }
+
+        function closeShapeSettings() {
+            document.getElementById('shapeSettings').classList.remove('show');
+        }
+
+        function setShapeType(type) {
+            currentShapeType = type;
+            document.querySelectorAll('.shape-type-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function updateShapeStyle() {
+            // Would apply to selected shape
+        }
+
+        function editShape(btn) {
+            showShapeSettings();
+        }
+
+        function changeCardColor(btn) {
+            const card = btn.closest('.card');
+            const colors = [
+                'linear-gradient(135deg, rgba(236, 72, 153, 0.1), rgba(139, 92, 246, 0.1))',
+                'linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(168, 85, 247, 0.1))',
+                'linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(99, 102, 241, 0.1))',
+                'linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(236, 72, 153, 0.1))',
+                'rgba(255, 255, 255, 0.1)'
+            ];
+            const currentIndex = colors.findIndex(c => card.style.background === c) || 0;
+            card.style.background = colors[(currentIndex + 1) % colors.length];
+        }
+
+        // Connections
+        function createConnection(from, to) {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            line.classList.add('connection-line');
+            
+            connections.push({ from, to, line });
+            connectionSvg.appendChild(line);
+            updateConnections();
+        }
+
+        function updateConnections() {
+            connections.forEach(conn => {
+                const fromTransform = conn.from.style.transform.match(/translate\(([^,]+),\s*([^)]+)\)/);
+                const toTransform = conn.to.style.transform.match(/translate\(([^,]+),\s*([^)]+)\)/);
+                
+                const x1 = parseFloat(fromTransform[1]) + conn.from.offsetWidth / 2;
+                const y1 = parseFloat(fromTransform[2]) + conn.from.offsetHeight / 2;
+                const x2 = parseFloat(toTransform[1]) + conn.to.offsetWidth / 2;
+                const y2 = parseFloat(toTransform[2]) + conn.to.offsetHeight / 2;
+                
+                const path = `M ${x1} ${y1} L ${x2} ${y2}`;
+                conn.line.setAttribute('d', path);
+            });
+        }
+
+        // View Controls
+        function zoomIn() {
+            scale = Math.min(scale * 1.2, 5);
+            updateCanvasTransform();
+            document.getElementById('zoomLevel').textContent = Math.round(scale * 100) + '%';
+        }
+
+        function zoomOut() {
+            scale = Math.max(scale * 0.8, 0.1);
+            updateCanvasTransform();
+            document.getElementById('zoomLevel').textContent = Math.round(scale * 100) + '%';
+        }
+
+        function resetView() {
+            scale = 1;
+            canvasOffset = { x: 0, y: 0 };
+            updateCanvasTransform();
+            document.getElementById('zoomLevel').textContent = '100%';
+        }
+
+        function toggleGrid() {
+            canvas.style.backgroundImage = canvas.style.backgroundImage ? '' : 
+                'radial-gradient(circle, rgba(255,255,255,0.1) 1px, transparent 1px)';
+        }
+
+        function autoLayout() {
+            const cards = document.querySelectorAll('.card');
+            let x = 100, y = 100, rowHeight = 0;
+            
+            cards.forEach((card, i) => {
+                if (x + card.offsetWidth > 1200) {
+                    x = 100;
+                    y += rowHeight + 50;
+                    rowHeight = 0;
+                }
+                
+                card.style.transform = `translate(${x}px, ${y}px)`;
+                rowHeight = Math.max(rowHeight, card.offsetHeight);
+                x += card.offsetWidth + 50;
+            });
+            
+            updateConnections();
+        }
+
+        function clearCanvas() {
+            if (confirm('Clear all items? This cannot be undone.')) {
+                canvas.innerHTML = '';
+                connections = [];
+                connectionSvg.innerHTML = '';
+                cardIdCounter = 1;
+                updateStats();
+            }
+        }
+
+        // Timer
+        function toggleTimer() {
+            if (activeTimer) {
+                clearInterval(activeTimer);
+                activeTimer = null;
+            } else {
+                let seconds = 0;
+                activeTimer = setInterval(() => {
+                    seconds++;
+                    console.log('Timer:', Math.floor(seconds/60) + ':' + (seconds%60).toString().padStart(2, '0'));
+                }, 1000);
+            }
+        }
+
+        // Stats
+        function updateStats() {
+            const cards = document.querySelectorAll('.card');
+            const tasks = document.querySelectorAll('.task-card');
+            const notes = document.querySelectorAll('.note-card');
+            const completed = Array.from(tasks).filter(t => {
+                const progress = t.querySelector('.progress-fill');
+                return progress && parseFloat(progress.style.width) === 100;
+            });
+            
+            document.getElementById('itemCount').textContent = cards.length;
+            document.getElementById('taskCount').textContent = tasks.length;
+            document.getElementById('noteCount').textContent = notes.length;
+            document.getElementById('completedCount').textContent = completed.length;
+        }
+
+        // Utilities
+        function selectAllText(element) {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+
+        function showHelp() {
+            const help = document.getElementById('helpTooltip');
+            help.classList.add('show');
+            setTimeout(() => help.classList.remove('show'), 5000);
+        }
+
+        function exportCanvas() {
+            const data = {
+                cards: Array.from(document.querySelectorAll('.card')).map(card => ({
+                    id: card.dataset.id,
+                    type: card.className,
+                    position: card.style.transform,
+                    content: card.innerHTML
+                })),
+                connections: connections.map(conn => ({
+                    from: conn.from.dataset.id,
+                    to: conn.to.dataset.id
+                }))
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'canvas-export.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Additional task management functions
+        function updateEstimate(input) {
+            // Could update total time estimates
+        }
+
+        function updateBudget(input) {
+            // Could update total budget
+        }
+    </script>
+</body>
+</html>
